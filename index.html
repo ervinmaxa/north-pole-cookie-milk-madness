@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081510">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23c91f32'/%3E%3Cpath d='M8 26h48v30H8zM4 20h56v10H4z' fill='%23fcbf49'/%3E%3Cpath d='M28 20h8v36h-8z' fill='%23fff'/%3E%3C/svg%3E">
+  <title>North Pole Cookie &amp; Milk-Pack Madness</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: #081510;
+      color: #fff;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      user-select: none;
+    }
+    button { font: inherit; }
+    #game-wrapper, canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    html.pseudo-fullscreen, html.pseudo-fullscreen body { width: 100%; height: 100%; overflow: hidden; }
+    html.pseudo-fullscreen #game-wrapper { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    canvas { display: block; }
+    #hud-top {
+      position: fixed;
+      z-index: 3;
+      top: max(14px, env(safe-area-inset-top));
+      left: 50%;
+      width: 82%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+    #banner {
+      display: inline-block;
+      max-width: 100%;
+      padding: 10px 24px;
+      border: 3px solid #fcbf49;
+      border-radius: 16px;
+      background: rgba(15, 35, 25, .88);
+      font-size: clamp(1.05rem, 3vw, 2.2rem);
+      font-weight: 900;
+      line-height: 1.2;
+      text-shadow: 0 3px 10px #000;
+    }
+    #hud-bottom {
+      position: fixed;
+      z-index: 3;
+      right: 12px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    #tracker {
+      max-width: 96vw;
+      padding: 6px 18px;
+      border: 1px solid #fcbf49;
+      border-radius: 24px;
+      background: rgba(0, 0, 0, .74);
+      color: #fcbf49;
+      font-size: .95rem;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px;
+      pointer-events: auto;
+    }
+    .action-btn {
+      padding: 10px 18px;
+      border: 2px solid #fcbf49;
+      border-radius: 40px;
+      background: #d62828;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 750;
+      cursor: pointer;
+    }
+    .action-btn:hover:not(:disabled) { background: #b51d1d; transform: translateY(-1px); }
+    .action-btn:focus-visible, #closeBtn:focus-visible, #restoreBtn:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 3px;
+    }
+    .action-btn:disabled { border-color: #888; background: #555; cursor: not-allowed; }
+    #fsBtn, #muteBtn, #resetBtn { border-color: #a7d7b4; background: #1e4d36; }
+    #closeBtn, #restoreBtn { position: fixed; z-index: 5; cursor: pointer; }
+    #closeBtn {
+      top: 14px;
+      right: 14px;
+      width: 46px;
+      height: 46px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      background: #d62828;
+      box-shadow: 0 4px 15px rgba(0,0,0,.55);
+      color: #fff;
+      font-size: 1.35rem;
+      font-weight: 900;
+    }
+    #restoreBtn {
+      display: none;
+      right: 14px;
+      bottom: 14px;
+      padding: 8px 12px;
+      border: 1px solid rgba(255,255,255,.25);
+      border-radius: 8px;
+      background: rgba(255,255,255,.08);
+      color: rgba(255,255,255,.55);
+      font-size: .85rem;
+    }
+    @media (max-width: 600px) {
+      #hud-top { width: 84%; }
+      #banner { padding: 8px 12px; }
+      #tracker { font-size: .78rem; padding: 6px 10px; white-space: normal; }
+      .btn-row { gap: 6px; }
+      .action-btn { padding: 8px 11px; font-size: .85rem; }
+    }
+  </style>
+</head>
+<body>
+  <button id="closeBtn" type="button" aria-label="Hide Everything" title="Hide Everything">X</button>
+  <button id="restoreBtn" type="button">Show Game</button>
+  <main id="game-wrapper" aria-label="North Pole Cookie and Milk-Pack Madness">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <header id="hud-top"><div id="banner" aria-live="polite">Press SPACEBAR or Click Below to Drop a Present!</div></header>
+    <section id="hud-bottom" aria-label="Game controls">
+      <div id="tracker" aria-live="polite"></div>
+      <div class="btn-row">
+        <button id="pickBtn" class="action-btn" type="button">🎁 Pick a Present (Spacebar)</button>
+        <button id="fsBtn" class="action-btn" type="button" aria-label="Enter full screen">⛶ Full Screen</button>
+        <button id="muteBtn" class="action-btn" type="button" aria-pressed="false">🔊 Sound On</button>
+        <button id="resetBtn" class="action-btn" type="button">Reset</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+
+      const TOTAL = 11;
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const banner = document.getElementById("banner");
+      const tracker = document.getElementById("tracker");
+      const pickBtn = document.getElementById("pickBtn");
+      const fsBtn = document.getElementById("fsBtn");
+      const muteBtn = document.getElementById("muteBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const buttonRow = document.querySelector(".btn-row");
+      const closeBtn = document.getElementById("closeBtn");
+      const restoreBtn = document.getElementById("restoreBtn");
+      const gameWrapper = document.getElementById("game-wrapper");
+      const cookieShapes = ["star", "tree", "bell", "blob"];
+      const lightColors = ["#ff595e", "#ffca3a", "#8ac926", "#4cc9f0", "#f15bb5", "#fff"];
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let state = "IDLE";
+      let numbers = [];
+      let opened = [];
+      let pendingNumber = null;
+      let drop = null;
+      let planeX = -260;
+      let bomb = null;
+      let giantScale = .05;
+      let giantTargetScale = 1;
+      let phaseTime = 0;
+      let screenShake = 0;
+      let cookies = [];
+      let cookieTarget = null;
+      let eatenCookies = 0;
+      let eatDelay = 0;
+      let eaters = [];
+      let milkBot = { milkTimer: 0 };
+      let confetti = [];
+      let money = [];
+      let poofRings = [];
+      let crumbs = [];
+      let snow = [];
+      let lights = [];
+      let trainX = -400;
+      let muted = false;
+      let fullscreenFallback = false;
+      let audioContext = null;
+      let lastTimestamp = 0;
+      let gameTime = 0;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        snow = Array.from({ length: Math.max(130, Math.min(230, Math.floor(width / 5))) }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 1 + Math.random() * 3.8,
+          vx: (Math.random() - .5) * 28,
+          vy: 35 + Math.random() * 100,
+          phase: Math.random() * Math.PI * 2
+        }));
+        const lightCount = Math.max(16, Math.floor(width / 58));
+        lights = Array.from({ length: lightCount }, (_, i) => ({
+          x: (width - 30) * i / Math.max(1, lightCount - 1) + 15,
+          color: lightColors[i % lightColors.length],
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function updateTracker() {
+        tracker.textContent = `Presents Remaining: ${numbers.length} | Opened: ${opened.length ? opened.join(", ") : "None"}`;
+      }
+
+      function resetGame() {
+        numbers = Array.from({ length: TOTAL }, (_, i) => i + 1);
+        for (let i = numbers.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+        }
+        opened = [];
+        pendingNumber = null;
+        drop = null;
+        bomb = null;
+        state = "IDLE";
+        phaseTime = 0;
+        screenShake = 0;
+        cookies = [];
+        cookieTarget = null;
+        eatenCookies = 0;
+        eatDelay = 0;
+        eaters = [];
+        milkBot = { milkTimer: 0 };
+        confetti = [];
+        money = [];
+        poofRings = [];
+        crumbs = [];
+        banner.textContent = "Press SPACEBAR or Click Below to Drop a Present!";
+        pickBtn.textContent = "🎁 Pick a Present (Spacebar)";
+        pickBtn.disabled = false;
+        buttonRow.style.display = "flex";
+        updateTracker();
+      }
+
+      function launchDrop() {
+        if (state !== "IDLE" || numbers.length === 0) return;
+        pendingNumber = numbers[numbers.length - 1];
+        state = "AIRDROP";
+        phaseTime = 0;
+        planeX = -260;
+        drop = null;
+        bomb = null;
+        cookies = [];
+        pickBtn.disabled = true;
+        buttonRow.style.display = "none";
+        banner.textContent = "🎄 The North Pole Airdrop is on its way! 🎄";
+        playSound("chime");
+      }
+
+      function playSound(type) {
+        if (muted) return;
+        try {
+          const AudioClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioClass) return;
+          audioContext ||= new AudioClass();
+          if (audioContext.state === "suspended") audioContext.resume();
+          const now = audioContext.currentTime;
+          if (type === "boom") {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(130, now);
+            osc.frequency.exponentialRampToValueAtTime(24, now + .62);
+            gain.gain.setValueAtTime(.32, now);
+            gain.gain.exponentialRampToValueAtTime(.001, now + .62);
+            osc.connect(gain); gain.connect(audioContext.destination);
+            osc.start(now); osc.stop(now + .63);
+            return;
+          }
+          if (type === "chomp") {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = "square";
+            osc.frequency.setValueAtTime(230, now);
+            osc.frequency.exponentialRampToValueAtTime(75, now + .11);
+            gain.gain.setValueAtTime(.12, now);
+            gain.gain.exponentialRampToValueAtTime(.001, now + .12);
+            osc.connect(gain); gain.connect(audioContext.destination);
+            osc.start(now); osc.stop(now + .12);
+            return;
+          }
+          if (type === "gulp") {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(270, now);
+            osc.frequency.exponentialRampToValueAtTime(640, now + .16);
+            gain.gain.setValueAtTime(.1, now);
+            gain.gain.exponentialRampToValueAtTime(.001, now + .17);
+            osc.connect(gain); gain.connect(audioContext.destination);
+            osc.start(now); osc.stop(now + .18);
+            return;
+          }
+          [523, 659, 784].forEach((frequency, index) => {
+            const start = now + index * .11;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(frequency, start);
+            gain.gain.setValueAtTime(.001, start);
+            gain.gain.exponentialRampToValueAtTime(.14, start + .015);
+            gain.gain.exponentialRampToValueAtTime(.001, start + .26);
+            osc.connect(gain); gain.connect(audioContext.destination);
+            osc.start(start); osc.stop(start + .27);
+          });
+        } catch (error) {
+          // Audio is optional; unsupported or blocked sound does not interrupt play.
+        }
+      }
+
+      function roundedRect(x, y, w, h, r, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawBackground(dt) {
+        const sky = ctx.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, "#081510");
+        sky.addColorStop(.7, "#0b201c");
+        sky.addColorStop(1, "#123a32");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
+        drawAurora();
+        drawLightString();
+        const groundY = height * .82;
+        drawCabins(groundY);
+        const ground = ctx.createLinearGradient(0, groundY, 0, height);
+        ground.addColorStop(0, "#f7fff9");
+        ground.addColorStop(1, "#b8e4da");
+        ctx.fillStyle = ground;
+        ctx.fillRect(0, groundY, width, height - groundY);
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        ctx.beginPath();
+        ctx.ellipse(width * .5, groundY + 3, width * .62, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        trainX += 190 * dt;
+        if (trainX > width + 440) trainX = -500;
+        drawTrain(trainX, height * .94);
+        snow.forEach(flake => {
+          flake.x += (flake.vx + Math.sin(gameTime * 1.6 + flake.phase) * 12) * dt;
+          flake.y += flake.vy * dt;
+          if (flake.y > height) { flake.y = -6; flake.x = Math.random() * width; }
+          if (flake.x < -5) flake.x = width + 5;
+          if (flake.x > width + 5) flake.x = -5;
+          ctx.globalAlpha = .45 + Math.min(.5, flake.r / 8);
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      function drawAurora() {
+        ctx.save();
+        ctx.translate(width * .5, height * .24);
+        ctx.rotate(Math.sin(gameTime * .13) * .08);
+        ctx.scale(1.6, .48);
+        const glow = ctx.createRadialGradient(0, 0, 20, 0, 0, width * .5);
+        glow.addColorStop(0, "rgba(65, 255, 195, .25)");
+        glow.addColorStop(.45, "rgba(22, 185, 157, .14)");
+        glow.addColorStop(1, "rgba(30, 130, 120, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, width * .48, height * .4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = .15 + (Math.sin(gameTime * .8) + 1) * .07;
+        ctx.strokeStyle = "#5affd0";
+        ctx.lineWidth = 28;
+        ctx.beginPath();
+        ctx.ellipse(Math.sin(gameTime * .3) * 100, -15, width * .37, height * .2, .08, .1, Math.PI * .92);
+        ctx.stroke();
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawLightString() {
+        ctx.strokeStyle = "rgba(255,255,255,.5)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 14);
+        ctx.quadraticCurveTo(width * .5, 48, width, 14);
+        ctx.stroke();
+        lights.forEach((light, i) => {
+          const y = 14 + Math.sin((light.x / width) * Math.PI) * 33;
+          const glow = .5 + (Math.sin(gameTime * 4 + light.phase) + 1) * .25;
+          ctx.globalAlpha = glow;
+          ctx.shadowColor = light.color;
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = light.color;
+          ctx.beginPath();
+          ctx.arc(light.x, y + 6, 4 + (i % 3 === 0 ? 1 : 0), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      function drawCabins(groundY) {
+        const count = Math.max(4, Math.ceil(width / 310));
+        for (let i = 0; i < count; i++) {
+          const cabinW = Math.min(145, width / (count + .4));
+          const x = i * width / count + cabinW * .25;
+          const cabinH = height * .13;
+          const y = groundY - cabinH + 10;
+          ctx.fillStyle = "#9f252c";
+          ctx.fillRect(x, y + 25, cabinW, cabinH - 15);
+          ctx.fillStyle = "#7e1d29";
+          ctx.beginPath();
+          ctx.moveTo(x - 12, y + 30);
+          ctx.lineTo(x + cabinW * .5, y - 10);
+          ctx.lineTo(x + cabinW + 12, y + 30);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = "#f4fffc";
+          ctx.lineWidth = 11;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x - 12, y + 28);
+          ctx.lineTo(x + cabinW * .5, y - 12);
+          ctx.lineTo(x + cabinW + 12, y + 28);
+          ctx.stroke();
+          ctx.fillStyle = "#fcbf49";
+          for (let w = 0; w < 2; w++) {
+            const wx = x + cabinW * (.25 + w * .5) - 10;
+            ctx.shadowColor = "#ffca3a";
+            ctx.shadowBlur = 12;
+            ctx.fillRect(wx, y + 45, 20, 24);
+          }
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#60312b";
+          ctx.fillRect(x + cabinW * .5 - 10, y + cabinH - 38, 20, 38);
+        }
+      }
+
+      function drawTrain(startX, y) {
+        const carW = 92;
+        const baseY = y;
+        for (let i = 3; i >= 0; i--) {
+          const x = startX - i * carW;
+          ctx.fillStyle = i === 0 ? "#b8212d" : "#236b57";
+          roundedRect(x, baseY - 38, carW - 8, 29, 7, ctx.fillStyle);
+          ctx.fillStyle = "#fcbf49";
+          ctx.fillRect(x + 10, baseY - 30, 12, 12);
+          ctx.fillRect(x + 33, baseY - 30, 12, 12);
+          ctx.fillRect(x + 57, baseY - 30, 12, 12);
+          ctx.fillStyle = "#202c2b";
+          for (let w = 0; w < 2; w++) {
+            ctx.beginPath();
+            ctx.arc(x + 22 + w * 42, baseY - 5, 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (i === 0) {
+            ctx.fillStyle = "#d62828";
+            ctx.fillRect(x + 50, baseY - 58, 28, 22);
+            ctx.fillStyle = "#fcbf49";
+            ctx.fillRect(x + 58, baseY - 75, 12, 18);
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(x + 55, baseY - 52, 16, 10);
+          }
+        }
+      }
+
+      function drawEmoji(text, x, y, size, align = "center") {
+        ctx.font = `${size}px sans-serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, x, y);
+      }
+
+      function drawCargoPlane(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = "#f2eee0";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 72, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#c21f33";
+        ctx.beginPath();
+        ctx.moveTo(-8, -3); ctx.lineTo(22, -35); ctx.lineTo(39, -33); ctx.lineTo(19, -1);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-10, 5); ctx.lineTo(28, 27); ctx.lineTo(42, 25); ctx.lineTo(17, 3);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fcbf49";
+        ctx.fillRect(-53, -8, 76, 5);
+        ctx.fillRect(-62, -1, 20, 5);
+        ctx.fillStyle = "#69b5ce";
+        for (let i = 0; i < 4; i++) {
+          ctx.beginPath(); ctx.arc(-38 + i * 19, -2, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = "#fcbf49";
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(70, 0); ctx.lineTo(82, 0); ctx.stroke();
+        ctx.strokeStyle = "#eee";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-69, 0); ctx.lineTo(-191, 8); ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.moveTo(-191, -10); ctx.lineTo(-69, -10); ctx.lineTo(-69, 28); ctx.lineTo(-191, 26);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#c21f33";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("MERRY CHRISTMAS!", -130, 8);
+        ctx.fillStyle = "#e3d4a3";
+        ctx.fillRect(68, -2, 5, 5);
+        ctx.restore();
+      }
+
+      function drawSleighTeam(x, y) {
+        drawEmoji("🛷", x, y, 42);
+        drawEmoji("🎅", x - 5, y - 28, 32);
+        for (let i = 0; i < 3; i++) drawEmoji("🦌", x + 48 + i * 31, y - 7, 27);
+      }
+
+      function drawWrappedPresent(x, y, w, h, scale, showNumber) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.shadowColor = "rgba(0,0,0,.4)";
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 12;
+        roundedRect(-w / 2, -h / 2, w, h, 18, "#c91f32");
+        ctx.shadowColor = "transparent";
+        ctx.fillStyle = "#fcbf49";
+        ctx.fillRect(-w * .09, -h / 2, w * .18, h);
+        ctx.fillRect(-w / 2, -h * .16, w, h * .14);
+        ctx.beginPath();
+        ctx.ellipse(-w * .12, -h * .56, w * .15, h * .11, -.45, 0, Math.PI * 2);
+        ctx.ellipse(w * .12, -h * .56, w * .15, h * .11, .45, 0, Math.PI * 2);
+        ctx.fill();
+        if (showNumber) {
+          ctx.fillStyle = "#fff";
+          ctx.font = `900 ${Math.max(28, h * .28)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(pendingNumber), 0, h * .12);
+        }
+        ctx.restore();
+      }
+
+      function drawParachuteDrop() {
+        if (!drop) return;
+        const canopyY = drop.y - 80;
+        ctx.strokeStyle = "#f7fff9";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(drop.x - 26, canopyY + 5); ctx.lineTo(drop.x - 12, drop.y - 22);
+        ctx.moveTo(drop.x + 26, canopyY + 5); ctx.lineTo(drop.x + 12, drop.y - 22);
+        ctx.moveTo(drop.x, canopyY + 9); ctx.lineTo(drop.x, drop.y - 22);
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(drop.x, canopyY, 34, Math.PI, 0);
+        ctx.lineTo(drop.x + 34, canopyY + 4);
+        ctx.quadraticCurveTo(drop.x, canopyY + 19, drop.x - 34, canopyY + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#e0e7e5";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        drawWrappedPresent(drop.x, drop.y, 74, 64, 1, false);
+      }
+
+      function drawBomb() {
+        if (!bomb) return;
+        ctx.save();
+        ctx.translate(bomb.x, bomb.y);
+        ctx.fillStyle = "#171b1b";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 28, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#3e4743";
+        ctx.beginPath(); ctx.arc(-8, -10, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#d9d4c2";
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(0, -34); ctx.quadraticCurveTo(9, -53, 23, -44); ctx.stroke();
+        ctx.fillStyle = "#fcbf49";
+        ctx.shadowColor = "#ffae00";
+        ctx.shadowBlur = 18;
+        ctx.beginPath(); ctx.arc(24, -45, 6 + Math.sin(gameTime * 26) * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.shadowBlur = 0;
+      }
+
+      function drawCookie(cookie) {
+        ctx.save();
+        ctx.translate(cookie.x, cookie.y);
+        ctx.rotate(cookie.angle);
+        ctx.fillStyle = cookie.color;
+        ctx.strokeStyle = "#613718";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        if (cookie.shape === "star") {
+          for (let i = 0; i < 10; i++) {
+            const r = i % 2 ? 19 : 34;
+            const a = i * Math.PI / 5 - Math.PI / 2;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        } else if (cookie.shape === "tree") {
+          ctx.moveTo(0, -34); ctx.lineTo(24, -4); ctx.lineTo(12, -4);
+          ctx.lineTo(30, 17); ctx.lineTo(9, 17); ctx.lineTo(9, 30);
+          ctx.lineTo(-9, 30); ctx.lineTo(-9, 17); ctx.lineTo(-30, 17);
+          ctx.lineTo(-12, -4); ctx.lineTo(-24, -4); ctx.closePath();
+        } else if (cookie.shape === "bell") {
+          ctx.moveTo(-25, 16); ctx.quadraticCurveTo(-15, 4, -15, -12);
+          ctx.quadraticCurveTo(-12, -30, 0, -30); ctx.quadraticCurveTo(12, -30, 15, -12);
+          ctx.quadraticCurveTo(15, 4, 25, 16); ctx.closePath();
+          ctx.moveTo(-29, 18); ctx.lineTo(29, 18); ctx.lineTo(25, 24); ctx.lineTo(-25, 24); ctx.closePath();
+        } else {
+          for (let i = 0; i < 12; i++) {
+            const r = 28 + Math.sin(i * 2.7 + cookie.wobble) * 5;
+            const a = i * Math.PI / 6;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#492b19";
+        cookie.chips.forEach(([x, y]) => {
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = "#fff7e7";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(cookie.number), 0, 1);
+        ctx.restore();
+      }
+
+      function spawnCookieFeast() {
+        const colors = ["#c98949", "#d99b58", "#bd7440", "#e0ad68", "#c4803f"];
+        cookies = Array.from({ length: 45 }, (_, i) => {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 180 + Math.random() * 680;
+          const chips = Array.from({ length: 5 }, () => [
+            (Math.random() - .5) * 38,
+            (Math.random() - .5) * 38
+          ]);
+          return {
+            x: width * .5,
+            y: height * .5,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 130,
+            angle: Math.random() * Math.PI,
+            spin: (Math.random() - .5) * 5,
+            shape: cookieShapes[i % cookieShapes.length],
+            color: colors[i % colors.length],
+            chips,
+            wobble: Math.random() * 10,
+            number: pendingNumber,
+            target: false
+          };
+        });
+        eatenCookies = 0;
+        cookieTarget = null;
+        eatDelay = .12;
+        eaters = Array.from({ length: 5 }, () => ({ x: width * .35, y: height * .57, milk: 0 }));
+        milkBot = { milkTimer: 0 };
+      }
+
+      function makeExplosion() {
+        const number = numbers.pop();
+        if (number !== pendingNumber) throw new Error("Present number pool changed during an animation.");
+        opened.push(number);
+        updateTracker();
+        state = "FEAST";
+        phaseTime = 0;
+        screenShake = 28;
+        banner.textContent = `Merry Christmas! Open Present Number ${number}!`;
+        spawnCookieFeast();
+        confetti = Array.from({ length: 150 }, () => ({
+          x: width * .5, y: height * .5,
+          vx: (Math.random() - .5) * 1000,
+          vy: (Math.random() - .8) * 900,
+          size: 4 + Math.random() * 8,
+          color: lightColors[Math.floor(Math.random() * lightColors.length)],
+          spin: Math.random() * 8,
+          angle: Math.random() * 6,
+          life: 4 + Math.random() * 3
+        }));
+        money = Array.from({ length: 52 }, (_, i) => ({
+          x: Math.random() * width,
+          y: -Math.random() * height * .8,
+          vy: 80 + Math.random() * 200,
+          vx: (Math.random() - .5) * 34,
+          kind: i % 2 ? "bill" : "coin",
+          spin: Math.random() * 6
+        }));
+        poofRings = Array.from({ length: 7 }, (_, i) => ({
+          x: width * .5, y: height * .5, radius: i * 10, speed: 220 + i * 30,
+          life: .65 + i * .04
+        }));
+        playSound("boom");
+        playSound("chime");
+      }
+
+      function updateEffects(dt) {
+        confetti = confetti.filter(piece => piece.life > 0);
+        confetti.forEach(piece => {
+          piece.life -= dt;
+          piece.x += piece.vx * dt;
+          piece.y += piece.vy * dt;
+          piece.vy += 190 * dt;
+          piece.angle += piece.spin * dt;
+        });
+        money.forEach(item => {
+          item.y += item.vy * dt;
+          item.x += (item.vx + Math.sin(gameTime * 4 + item.spin) * 20) * dt;
+          item.spin += dt * 5;
+          if (item.y > height + 40) { item.y = -30; item.x = Math.random() * width; }
+        });
+        poofRings = poofRings.filter(ring => ring.life > 0);
+        poofRings.forEach(ring => {
+          ring.radius += ring.speed * dt;
+          ring.life -= dt;
+        });
+        crumbs.forEach(crumb => {
+          crumb.x += crumb.vx * dt;
+          crumb.y += crumb.vy * dt;
+          crumb.vy += 300 * dt;
+          crumb.life -= dt;
+        });
+        crumbs = crumbs.filter(crumb => crumb.life > 0);
+      }
+
+      function drawExplosionEffects() {
+        poofRings.forEach(ring => {
+          ctx.globalAlpha = Math.max(0, ring.life);
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 7 * Math.max(.25, ring.life);
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+        confetti.forEach(piece => {
+          ctx.save();
+          ctx.translate(piece.x, piece.y);
+          ctx.rotate(piece.angle);
+          ctx.fillStyle = piece.color;
+          ctx.fillRect(-piece.size / 2, -piece.size / 2, piece.size, piece.size * .62);
+          ctx.restore();
+        });
+        money.forEach(item => {
+          ctx.save();
+          ctx.translate(item.x, item.y);
+          ctx.rotate(Math.sin(item.spin) * .25);
+          if (item.kind === "bill") {
+            roundedRect(-14, -8, 28, 16, 3, "#35a852");
+            ctx.strokeStyle = "#d4f4cf";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-11, -5, 22, 10);
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 13px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("$", 0, 0);
+          } else {
+            ctx.fillStyle = "#f4b51b";
+            ctx.strokeStyle = "#ffe68a";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#8b5a16";
+            ctx.font = "bold 10px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("$", 0, 0);
+          }
+          ctx.restore();
+        });
+        crumbs.forEach(crumb => {
+          ctx.globalAlpha = Math.max(0, Math.min(1, crumb.life));
+          ctx.fillStyle = "#b87537";
+          ctx.beginPath(); ctx.arc(crumb.x, crumb.y, crumb.r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      function drawSanta(x, y, t, milk) {
+        const jiggle = Math.sin(t * 15) * 3;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = "#b61e2d";
+        ctx.beginPath();
+        ctx.ellipse(0, 16, 52 + jiggle, 48 - jiggle * .3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#202020";
+        ctx.fillRect(-48, 16, 96, 13);
+        ctx.fillStyle = "#f7c74d";
+        roundedRect(-11, 12, 23, 21, 4, "#f7c74d");
+        ctx.fillStyle = "#8a5914";
+        ctx.fillRect(-5, 18, 11, 9);
+        ctx.fillStyle = "#f4cba3";
+        ctx.beginPath(); ctx.arc(0, -38, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.moveTo(-27, -27); ctx.quadraticCurveTo(0, 2, 27, -27);
+        ctx.quadraticCurveTo(25, 5, 0, 15); ctx.quadraticCurveTo(-25, 5, -27, -27);
+        ctx.fill();
+        ctx.fillStyle = "#222";
+        ctx.beginPath(); ctx.arc(-10, -43, 3, 0, Math.PI * 2); ctx.arc(10, -43, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#d63c3c";
+        ctx.beginPath(); ctx.arc(0, -32, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#b61e2d";
+        ctx.beginPath(); ctx.moveTo(-29, -53); ctx.lineTo(0, -104); ctx.lineTo(29, -53); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.ellipse(0, -54, 31, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -103, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("★ SANTA ★", 0, -119);
+        roundedRect(48, -32, 22, 27, 4, "#fff");
+        ctx.fillStyle = "#9dddf1";
+        ctx.fillRect(51, -22, 16, 13);
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(48, -33); ctx.lineTo(70, -33); ctx.stroke();
+        if (milk > 0) {
+          ctx.strokeStyle = "rgba(245,255,255,.9)";
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(70, -10); ctx.quadraticCurveTo(93, -7, 105, 1); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawMilkBot(x, y, stream) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = "#182b35";
+        for (const wheelX of [-25, 23]) {
+          ctx.beginPath(); ctx.arc(wheelX, 20, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#9bb9c2"; ctx.beginPath(); ctx.arc(wheelX, 20, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#182b35";
+        }
+        roundedRect(-43, -27, 82, 45, 12, "#277aaf");
+        roundedRect(-34, -20, 64, 30, 8, "#f4fbff");
+        ctx.fillStyle = "#164c70";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("MILK-BOT", -2, -3);
+        ctx.fillStyle = "#77d4ec";
+        ctx.fillRect(37, -5, 12, 8);
+        if (stream > 0) {
+          ctx.strokeStyle = "rgba(245,255,255,.9)";
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(47, 0); ctx.quadraticCurveTo(66, -22, 79, -15); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawElf(x, y, t, milk) {
+        const bob = Math.sin(t * 12 + x * .02) * 3;
+        const skinTones = ["#f1c7a5", "#d99b72", "#f0d2b5", "#bd805f"];
+        const skin = skinTones[Math.abs(Math.floor(x / 40)) % skinTones.length];
+        ctx.save();
+        ctx.translate(x, y + bob);
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#287344";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(-7, 2); ctx.lineTo(-17, 15); ctx.lineTo(-19, 25);
+        ctx.moveTo(7, 2); ctx.lineTo(17, 15); ctx.lineTo(19, 25);
+        ctx.stroke();
+        ctx.strokeStyle = "#b89578";
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-19, 25); ctx.lineTo(-12, 25); ctx.moveTo(19, 25); ctx.lineTo(26, 25); ctx.stroke();
+        ctx.strokeStyle = "#287344";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-10, -12); ctx.lineTo(-22, -1); ctx.lineTo(-25, 7);
+        ctx.moveTo(10, -12); ctx.lineTo(21, -2); ctx.lineTo(25, 5);
+        ctx.stroke();
+        ctx.fillStyle = skin;
+        ctx.beginPath(); ctx.arc(-25, 8, 4, 0, Math.PI * 2); ctx.arc(25, 6, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#257643";
+        ctx.beginPath();
+        ctx.moveTo(-11, -16); ctx.lineTo(11, -16); ctx.lineTo(14, 7);
+        ctx.quadraticCurveTo(0, 13, -14, 7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#f4cf58";
+        ctx.fillRect(-12, -9, 24, 3);
+        ctx.fillStyle = skin;
+        ctx.fillRect(-4, -26, 8, 12);
+        ctx.beginPath();
+        ctx.ellipse(0, -36, 12, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ["#593a2c", "#302621", "#8d5434", "#302c36"][Math.abs(Math.floor(x / 55)) % 4];
+        ctx.beginPath(); ctx.ellipse(0, -46, 12, 6, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(-4, -38, 2.8, 0, Math.PI * 2); ctx.arc(4, -38, 2.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#273b2f";
+        ctx.beginPath(); ctx.arc(-4, -38, 1.3, 0, Math.PI * 2); ctx.arc(4, -38, 1.3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#8b493c";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, -31, 3, .15, Math.PI - .15); ctx.stroke();
+        ctx.fillStyle = "#145f37";
+        ctx.beginPath(); ctx.moveTo(-13, -47); ctx.lineTo(0, -67); ctx.lineTo(13, -47); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#f4cf58";
+        ctx.fillRect(-14, -49, 28, 3);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(0, -66, 3.5, 0, Math.PI * 2); ctx.fill();
+        roundedRect(-34, -12, 12, 27, 4, "#eaf7fc");
+        ctx.fillStyle = "#3e9bc6";
+        ctx.fillRect(-32, -7, 8, 11);
+        ctx.fillStyle = "#f8ffff";
+        ctx.fillRect(-32, 6, 8, 5);
+        ctx.fillStyle = "#437f9c";
+        ctx.beginPath(); ctx.arc(-22, 3, 3, 0, Math.PI * 2); ctx.fill();
+        if (milk > 0) {
+          ctx.strokeStyle = "rgba(255,255,255,.95)";
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(-22, 3); ctx.quadraticCurveTo(-10, -10, -2, -27); ctx.stroke();
+          ctx.fillStyle = "#fff";
+          ctx.beginPath(); ctx.arc(-2, -27, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawFeastActors(offset = 0) {
+        const eatenProgress = eatenCookies / 45;
+        const centerX = width * (.27 + eatenProgress * .46) + offset;
+        const centerY = height * .61 + Math.sin(gameTime * 3) * height * .018;
+        eaters[0].x = centerX;
+        eaters[0].y = centerY;
+        for (let i = 1; i < 5; i++) {
+          const side = i % 2 ? -1 : 1;
+          const row = i < 3 ? 0 : 1;
+          eaters[i].x = centerX + side * (78 + row * 84);
+          eaters[i].y = centerY + (row ? 76 : -70) + Math.sin(gameTime * 5 + i) * 8;
+        }
+        drawMilkBot(eaters[0].x - 116, eaters[0].y + 23, milkBot.milkTimer);
+        drawSanta(eaters[0].x, eaters[0].y, gameTime, eaters[0].milk);
+        for (let i = 1; i < 5; i++) drawElf(eaters[i].x, eaters[i].y, gameTime, eaters[i].milk);
+      }
+
+      function addCrumbs(x, y) {
+        for (let i = 0; i < 8; i++) {
+          crumbs.push({
+            x, y,
+            vx: (Math.random() - .5) * 170,
+            vy: -40 - Math.random() * 130,
+            r: 2 + Math.random() * 4,
+            life: 1.8
+          });
+        }
+      }
+
+      function biteCookie(cookie, eaterIndex) {
+        cookies.splice(cookies.indexOf(cookie), 1);
+        eatenCookies++;
+        const eater = eaters[eaterIndex];
+        eater.milk = .42;
+        if (eaterIndex === 0) milkBot.milkTimer = .42;
+        addCrumbs(cookie.x, cookie.y);
+        playSound("chomp");
+        playSound("gulp");
+        cookieTarget = null;
+        eatDelay = .07;
+        if (cookies.length === 0) {
+          state = "EXIT_FEAST";
+          phaseTime = 0;
+          banner.textContent = "Every cookie is gone! Santa and the feast crew are zooming away!";
+        }
+      }
+
+      function updateFeast(dt) {
+        eaters.forEach(eater => eater.milk = Math.max(0, eater.milk - dt));
+        milkBot.milkTimer = Math.max(0, milkBot.milkTimer - dt);
+        eatDelay -= dt;
+        if (!cookieTarget && eatDelay <= 0 && cookies.length) {
+          const eaterIndex = eatenCookies % eaters.length;
+          const eater = eaters[eaterIndex];
+          cookieTarget = cookies.reduce((best, cookie) => {
+            const distance = (cookie.x - eater.x) ** 2 + (cookie.y - eater.y) ** 2;
+            return !best || distance < best.distance ? { cookie, distance } : best;
+          }, null);
+          cookieTarget = cookieTarget && { cookie: cookieTarget.cookie, eaterIndex };
+          if (cookieTarget) cookieTarget.cookie.target = true;
+        }
+        for (const cookie of [...cookies]) {
+          cookie.angle += cookie.spin * dt;
+          if (cookie.target && cookieTarget?.cookie === cookie) {
+            const eater = eaters[cookieTarget.eaterIndex];
+            const dx = eater.x - cookie.x;
+            const dy = eater.y - cookie.y;
+            const distance = Math.hypot(dx, dy) || 1;
+            const step = Math.min(distance, 1550 * dt);
+            cookie.x += dx / distance * step;
+            cookie.y += dy / distance * step;
+            if (distance < 32) biteCookie(cookie, cookieTarget.eaterIndex);
+          } else {
+            cookie.vy += 400 * dt;
+            cookie.x += cookie.vx * dt;
+            cookie.y += cookie.vy * dt;
+            const floor = height * .84;
+            if (cookie.x < 34 || cookie.x > width - 34) {
+              cookie.x = Math.max(34, Math.min(width - 34, cookie.x));
+              cookie.vx *= -.88;
+            }
+            if (cookie.y < height * .12) { cookie.y = height * .12; cookie.vy = Math.abs(cookie.vy) * .82; }
+            if (cookie.y > floor) { cookie.y = floor; cookie.vy = -Math.abs(cookie.vy) * .78; }
+          }
+        }
+      }
+
+      function drawFeast() {
+        drawFeastActors();
+        cookies.forEach(drawCookie);
+      }
+
+      function drawBikeElf(x, y, t, onBike) {
+        ctx.save();
+        ctx.translate(x, y + Math.sin(t * 15 + x) * 4);
+        ctx.rotate(Math.sin(t * 9 + x) * .1);
+        ctx.strokeStyle = "#dff9ff";
+        ctx.lineWidth = 6;
+        if (onBike) {
+          ctx.beginPath();
+          ctx.arc(-22, 23, 12, 0, Math.PI * 2);
+          ctx.arc(24, 23, 12, 0, Math.PI * 2);
+          ctx.moveTo(-22, 23); ctx.lineTo(-2, 4); ctx.lineTo(8, 23); ctx.lineTo(-22, 23);
+          ctx.lineTo(1, 23); ctx.lineTo(24, 23); ctx.moveTo(-2, 4); ctx.lineTo(4, -2);
+          ctx.stroke();
+          ctx.strokeStyle = "#fcbf49";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-11, 25); ctx.lineTo(13, 25); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.moveTo(-31, 20); ctx.lineTo(29, 20); ctx.stroke();
+          ctx.strokeStyle = "#fcbf49";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-24, 25); ctx.lineTo(25, 25); ctx.stroke();
+        }
+        drawElf(0, -5, t, 0);
+        ctx.restore();
+      }
+
+      function drawWorker(x, y, t) {
+        ctx.save();
+        ctx.translate(x, y + Math.sin(t * 12 + x) * 2);
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#287344";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-6, 5); ctx.lineTo(-11, 19); ctx.lineTo(-13, 26);
+        ctx.moveTo(6, 5); ctx.lineTo(12, 19); ctx.lineTo(14, 26);
+        ctx.stroke();
+        ctx.strokeStyle = "#382e28";
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-13, 26); ctx.lineTo(-7, 26); ctx.moveTo(14, 26); ctx.lineTo(20, 26); ctx.stroke();
+        ctx.fillStyle = "#287344";
+        ctx.beginPath(); ctx.ellipse(0, -3, 13, 19, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#d9a27d";
+        ctx.beginPath(); ctx.ellipse(0, -28, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#533b2c";
+        ctx.beginPath(); ctx.ellipse(0, -38, 12, 5, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(-4, -29, 2.4, 0, Math.PI * 2); ctx.arc(4, -29, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#26392e";
+        ctx.beginPath(); ctx.arc(-4, -29, 1, 0, Math.PI * 2); ctx.arc(4, -29, 1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#f4a340";
+        ctx.beginPath(); ctx.moveTo(-13, -11); ctx.lineTo(13, -11); ctx.lineTo(11, 4); ctx.lineTo(-11, 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#f4a340";
+        ctx.fillRect(-4, -10, 8, 12);
+        ctx.fillStyle = "#ffcb35";
+        roundedRect(-16, -47, 32, 8, 4, "#ffcb35");
+        ctx.fillRect(-9, -57, 18, 11);
+        ctx.strokeStyle = "#287344";
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(-10, -8); ctx.lineTo(-24, 3); ctx.stroke();
+        ctx.strokeStyle = "#ddd";
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(10, -8); ctx.lineTo(28, 7); ctx.stroke();
+        ctx.strokeStyle = "#9a6332";
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(25, 8); ctx.lineTo(41, 8); ctx.stroke();
+        ctx.restore();
+      }
+
+      function updateCrewCleanup(dt) {
+        const sweep = -120 + Math.min(1, phaseTime / 5) * (width + 240);
+        crumbs = crumbs.filter(crumb => crumb.x > sweep && crumb.life > 0);
+        confetti = confetti.filter(piece => piece.x > sweep && piece.life > 0);
+        money = money.filter(item => item.x > sweep);
+      }
+
+      function drawCrewCleanup() {
+        const p = Math.min(1, phaseTime / 5);
+        const sweep = -120 + p * (width + 240);
+        for (let i = 0; i < 5; i++) {
+          const x = sweep - 150 + i * 68;
+          drawWorker(x, height * (.84 + (i % 2) * .035), gameTime);
+        }
+        for (let i = 0; i < 5; i++) {
+          const rawX = ((gameTime * 410 + i * (width / 5 + 110)) % (width + 360)) - 180;
+          const y = height * (.17 + (i % 3) * .11);
+          drawBikeElf(rawX, y, gameTime, i % 2 === 0);
+        }
+      }
+
+      function drawNumberParade() {
+        const progress = Math.min(1, phaseTime / .55);
+        const pop = .35 + .72 * (1 - Math.pow(1 - progress, 3));
+        const centerX = width * .5;
+        const signY = height * .42;
+        const signW = Math.min(440, width * .66);
+        const signH = Math.min(220, height * .28);
+        const carrierY = height * .82;
+        const plankY = carrierY - 79;
+        const number = opened[opened.length - 1];
+
+        ctx.save();
+        ctx.translate(centerX, signY);
+        ctx.scale(pop, pop);
+        roundedRect(-signW / 2, -signH / 2, signW, signH, 24, "#8f1d2b");
+        ctx.strokeStyle = "#fcbf49";
+        ctx.lineWidth = 9;
+        ctx.strokeRect(-signW / 2 + 5, -signH / 2 + 5, signW - 10, signH - 10);
+        ctx.fillStyle = "#fff4d2";
+        ctx.font = "900 28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("PRESENT NUMBER", 0, -signH * .27);
+        ctx.fillStyle = "#fff";
+        ctx.font = `900 ${Math.min(176, width * .19, height * .22)}px sans-serif`;
+        ctx.shadowColor = "#fcbf49";
+        ctx.shadowBlur = 20;
+        ctx.fillText(String(number), 0, signH * .17);
+        ctx.restore();
+
+        ctx.fillStyle = "#815124";
+        ctx.fillRect(centerX - signW * .34, signY + signH * .53, signW * .68, plankY - (signY + signH * .53));
+        ctx.fillStyle = "#d99b48";
+        ctx.fillRect(centerX - signW * .39, plankY, signW * .78, 13);
+        for (let i = 0; i < 8; i++) {
+          const x = centerX + (i - 3.5) * Math.min(78, width * .07);
+          drawElf(x, carrierY, gameTime, 0);
+          ctx.strokeStyle = "#287344";
+          ctx.lineWidth = 7;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(x - 9, carrierY - 15);
+          ctx.lineTo(x - 17, plankY + 2);
+          ctx.moveTo(x + 9, carrierY - 15);
+          ctx.lineTo(x + 17, plankY + 2);
+          ctx.stroke();
+          ctx.fillStyle = "#edc29e";
+          ctx.beginPath();
+          ctx.arc(x - 17, plankY + 1, 4, 0, Math.PI * 2);
+          ctx.arc(x + 17, plankY + 1, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function update(dt) {
+        if (state === "AIRDROP") {
+          planeX += Math.max(260, width * .42) * dt;
+          if (!drop && planeX > width * .36) {
+            drop = { x: width * .52, y: height * .31, vy: height * .16 };
+          }
+          if (drop) {
+            drop.y += drop.vy * dt;
+            if (drop.y >= height * .52) {
+              drop.y = height * .52;
+              state = "NUKE";
+              phaseTime = 0;
+              bomb = { x: drop.x, y: -90, vy: 0 };
+              banner.textContent = "A cartoon bomb is dropping onto the giant present!";
+            }
+          }
+        } else if (state === "NUKE") {
+          bomb.vy += height * 1.9 * dt;
+          bomb.y += bomb.vy * dt;
+          if (bomb.y >= drop.y - 38) {
+            bomb = null;
+            state = "GIANT";
+            phaseTime = 0;
+            giantScale = .05;
+            giantTargetScale = Math.max(width / 250, height / 220) * 1.18;
+            screenShake = 15;
+            banner.textContent = "Direct hit! The giant present is opening...";
+          }
+        } else if (state === "GIANT") {
+          phaseTime += dt;
+          giantScale = .05 + phaseTime * giantTargetScale * 1.5;
+          screenShake = Math.max(screenShake, 13);
+          if (giantScale >= giantTargetScale) makeExplosion();
+        } else if (state === "FEAST") {
+          phaseTime += dt;
+          updateFeast(dt);
+        } else if (state === "EXIT_FEAST") {
+          phaseTime += dt;
+          if (phaseTime > (width + 500) / (width * 2.2)) {
+            state = "CREWS";
+            phaseTime = 0;
+            banner.textContent = "Turbo elves race by while the cleanup crew gets to work!";
+          }
+        } else if (state === "CREWS") {
+          phaseTime += dt;
+          updateCrewCleanup(dt);
+          if (phaseTime >= 5) {
+            cookies = [];
+            crumbs = [];
+            confetti = [];
+            money = [];
+            state = "NUMBER_PARADE";
+            phaseTime = 0;
+            banner.textContent = `The elves are carrying Present Number ${opened[opened.length - 1]} overhead!`;
+          }
+        } else if (state === "NUMBER_PARADE") {
+          phaseTime += dt;
+          if (phaseTime >= 2.8) {
+            state = numbers.length ? "IDLE" : "DONE";
+            pendingNumber = null;
+            pickBtn.disabled = state === "DONE";
+            buttonRow.style.display = "flex";
+            banner.textContent = state === "DONE"
+              ? "All 11 presents are open! Click Reset to play again."
+              : "The elves delivered the number! Pick the next present.";
+          }
+        }
+        if (state !== "IDLE" && state !== "DONE") phaseTime += state === "AIRDROP" || state === "NUKE" ? dt : 0;
+        if (state === "FEAST") {
+          crumbs.forEach(crumb => { crumb.life -= dt; });
+          crumbs = crumbs.filter(crumb => crumb.life > 0);
+        }
+        screenShake = Math.max(0, screenShake - 34 * dt);
+        updateEffects(dt);
+      }
+
+      function drawStage() {
+        if (state === "AIRDROP") {
+          drawCargoPlane(planeX, height * .22);
+          drawSleighTeam(planeX + 140, height * .34);
+          drawParachuteDrop();
+        } else if (state === "NUKE") {
+          drawParachuteDrop();
+          drawBomb();
+        } else if (state === "GIANT") {
+          drawWrappedPresent(width * .5, height * .52, 290, 255, giantScale, false);
+        } else if (state === "FEAST") {
+          drawFeast();
+        } else if (state === "EXIT_FEAST") {
+          const offset = phaseTime * width * 2.2;
+          drawFeastActors(offset);
+        } else if (state === "CREWS") {
+          drawCrewCleanup();
+        }
+      }
+
+      function frame(timestamp) {
+        const dt = Math.min(.04, (timestamp - lastTimestamp) / 1000 || 0);
+        lastTimestamp = timestamp;
+        gameTime += dt;
+        update(dt);
+        const shakeX = screenShake ? (Math.random() - .5) * screenShake : 0;
+        const shakeY = screenShake ? (Math.random() - .5) * screenShake : 0;
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+        drawBackground(dt);
+        if (state === "AIRDROP") {
+          drawCargoPlane(planeX, height * .22);
+          drawSleighTeam(planeX + 140, height * .34);
+          drawParachuteDrop();
+        } else if (state === "NUKE") {
+          drawParachuteDrop();
+          drawBomb();
+        } else if (state === "GIANT") {
+          drawWrappedPresent(width * .5, height * .52, 290, 255, giantScale, false);
+        } else if (state === "FEAST") {
+          drawExplosionEffects();
+          drawFeast();
+        } else if (state === "EXIT_FEAST") {
+          drawExplosionEffects();
+          drawFeastActors(phaseTime * width * 2.2);
+        } else if (state === "CREWS") {
+          drawExplosionEffects();
+          drawCrewCleanup();
+        } else if (state === "NUMBER_PARADE") {
+          drawNumberParade();
+        } else {
+          drawExplosionEffects();
+        }
+        ctx.restore();
+        requestAnimationFrame(frame);
+      }
+
+      pickBtn.addEventListener("click", launchDrop);
+      resetBtn.addEventListener("click", resetGame);
+      muteBtn.addEventListener("click", () => {
+        muted = !muted;
+        muteBtn.textContent = muted ? "🔇 Muted" : "🔊 Sound On";
+        muteBtn.setAttribute("aria-pressed", String(muted));
+      });
+      function currentFullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement ||
+          document.mozFullScreenElement || document.msFullscreenElement;
+      }
+
+      function updateFullscreenButton() {
+        const active = Boolean(currentFullscreenElement());
+        fsBtn.textContent = active ? "⛶ Exit Full Screen" : fullscreenFallback ? "⛶ Exit Fit View" : "⛶ Full Screen";
+        fsBtn.setAttribute("aria-label", active || fullscreenFallback ? "Exit full screen view" : "Enter full screen");
+      }
+
+      ["fullscreenchange", "webkitfullscreenchange", "mozfullscreenchange", "MSFullscreenChange"]
+        .forEach(eventName => document.addEventListener(eventName, updateFullscreenButton));
+      async function toggleFullscreen() {
+        const activeElement = currentFullscreenElement();
+        if (activeElement || fullscreenFallback) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen ||
+            document.mozCancelFullScreen || document.msExitFullscreen;
+          if (activeElement && exit) {
+            try {
+              await exit.call(document);
+              fullscreenFallback = false;
+            } catch (error) {
+              fullscreenFallback = true;
+              document.documentElement.classList.add("pseudo-fullscreen");
+              banner.textContent = "The browser kept fullscreen locked. Open this HTML directly in a browser tab and try again.";
+            }
+          } else {
+            fullscreenFallback = false;
+            document.documentElement.classList.remove("pseudo-fullscreen");
+          }
+          updateFullscreenButton();
+          return;
+        }
+
+        const root = document.documentElement;
+        const request = root.requestFullscreen || root.webkitRequestFullscreen ||
+          root.mozRequestFullScreen || root.msRequestFullscreen;
+        if (request && document.fullscreenEnabled !== false) {
+          try {
+            await request.call(root);
+            fullscreenFallback = false;
+          } catch (error) {
+            fullscreenFallback = true;
+            root.classList.add("pseudo-fullscreen");
+            banner.textContent = "This preview blocks native fullscreen. Open this HTML directly in a browser tab and click Full Screen.";
+          }
+        } else {
+          fullscreenFallback = true;
+          root.classList.add("pseudo-fullscreen");
+          banner.textContent = "This preview blocks native fullscreen. Open this HTML directly in a browser tab and click Full Screen.";
+        }
+        updateFullscreenButton();
+      }
+      fsBtn.addEventListener("click", toggleFullscreen);
+      closeBtn.addEventListener("click", () => {
+        gameWrapper.style.display = "none";
+        closeBtn.style.display = "none";
+        restoreBtn.style.display = "block";
+      });
+      restoreBtn.addEventListener("click", () => {
+        gameWrapper.style.display = "block";
+        closeBtn.style.display = "block";
+        restoreBtn.style.display = "none";
+      });
+      window.addEventListener("keydown", event => {
+        if (event.code === "KeyF" && !event.repeat) {
+          event.preventDefault();
+          toggleFullscreen();
+          return;
+        }
+        if (event.code !== "Space") return;
+        event.preventDefault();
+        if (!event.repeat) launchDrop();
+      });
+      window.addEventListener("resize", resize);
+      resize();
+      resetGame();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
